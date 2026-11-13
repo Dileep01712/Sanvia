@@ -51,9 +51,10 @@ interface RawAlbum {
 }
 
 const SANVIA_BASE_API = process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL;
-const TRENDING_PLAYLIST_ID = process.env.NEXT_PUBLIC_TRENDING_PLAYLIST_ID;
+const TRENDING_PLAYLIST_ID = process.env.NEXT_PUBLIC_CHARTS_PLAYLIST_ID;
 const PLAYLIST_BY_ID_API = process.env.NEXT_PUBLIC_PLAYLIST_BY_ID_API_URL;
-const VIRAL_PLAYLIST_ID = process.env.NEXT_PUBLIC_VIRAL_NATION_PLAYLIST_ID;
+const INDIE_PLAYLIST_ID = process.env.NEXT_PUBLIC_INDIE_WAVE_PLAYLIST_ID;
+const VIRAL_PLAYLIST_ID = process.env.NEXT_PUBLIC_SOCIAL_TRENDS_PLAYLIST_ID;
 const ALBUM_SEARCH_API = process.env.NEXT_PUBLIC_ALBUM_SEARCH_API_URL;
 
 interface RawSongItem {
@@ -174,7 +175,7 @@ function shuffleArray<T>(array: T[]): T[] {
     return arr;
 }
 
-export async function fetchMadeForYou(history: { song: Song }[]): Promise<Song[]> {
+export async function fetchForYou(history: { song: Song }[]): Promise<Song[]> {
     const SEARCH_API = process.env.NEXT_PUBLIC_SONG_SEARCH_PRIMARY_API_URL;
     if (!SEARCH_API) return [];
 
@@ -253,7 +254,7 @@ export async function fetchMadeForYou(history: { song: Song }[]): Promise<Song[]
     return shuffleArray(allSuggestions);
 }
 
-export async function fetchNewReleases(retries = 3): Promise<Song[]> {
+export async function fetchNewDrops(retries = 3): Promise<Song[]> {
     const apiBase = process.env.SANVIA_BASE_API_URL || process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL;
     if (!apiBase) {
         return [];
@@ -302,7 +303,7 @@ export async function fetchNewReleases(retries = 3): Promise<Song[]> {
     return [];
 }
 
-export async function fetchNowTrendingSongs(): Promise<Song[]> {
+export async function fetchCharts(): Promise<Song[]> {
     const LIMIT = 12;
 
     if (!PLAYLIST_BY_ID_API) {
@@ -369,7 +370,68 @@ export async function fetchNowTrendingSongs(): Promise<Song[]> {
     }
 }
 
-export async function fetchViralSongs(): Promise<Song[]> {
+export async function fetchIndieWave(): Promise<Song[]> {
+    const LIMIT = 12;
+
+    if (!PLAYLIST_BY_ID_API || !INDIE_PLAYLIST_ID) {
+        return [];
+    }
+
+    const endpoint = `${PLAYLIST_BY_ID_API}${INDIE_PLAYLIST_ID}&limit=${LIMIT}`;
+
+    try {
+        const response = await fetch(endpoint);
+        if (!response.ok) return [];
+
+        const data = await response.json();
+        if (!data.success || !data.data || !Array.isArray(data.data.songs)) {
+            return [];
+        }
+
+        return data.data.songs.map((item: Song) => {
+            let primaryArtists = "";
+            if (item.artists?.primary?.length) {
+                primaryArtists = item.artists.primary.map((artist: Artist) => artist.name).join(", ");
+            } else if (item.artists?.all?.length) {
+                primaryArtists = item.artists.all.map((artist: Artist) => artist.name).join(", ");
+            } else {
+                primaryArtists = item.primaryArtists || "";
+            }
+
+            let image = "";
+            if (Array.isArray(item.image)) {
+                const img500 = item.image.find((img) => img.quality === "500x500");
+                image = img500?.url || item.image[0]?.url || "";
+            } else if (typeof item.image === "string") {
+                image = item.image;
+            }
+
+            let downloadUrl = "";
+            if (Array.isArray(item.downloadUrl)) {
+                const url320 = item.downloadUrl.find((q) => q.quality === "320kbps");
+                downloadUrl = url320?.url || item.downloadUrl[0]?.url || "";
+            }
+            if (!downloadUrl && item.url) {
+                downloadUrl = item.url;
+            }
+
+            return {
+                id: item.id || "",
+                name: item.name || "",
+                primaryArtists,
+                image,
+                downloadUrl,
+                streamingUrl: downloadUrl || "",
+            } as Song;
+        });
+
+    } catch (error) {
+        console.error("Failed to fetch indie wave songs:", error);
+        return [];
+    }
+}
+
+export async function fetchSocialTrends(): Promise<Song[]> {
     const LIMIT = 12;
 
     if (!PLAYLIST_BY_ID_API || !VIRAL_PLAYLIST_ID) {
@@ -425,7 +487,7 @@ export async function fetchViralSongs(): Promise<Song[]> {
         });
 
     } catch (error) {
-        console.error("Failed to fetch Viral songs:", error);
+        console.error("Failed to fetch social trends songs:", error);
         return [];
     }
 }
@@ -480,7 +542,7 @@ function generateRandomTwoLetterTerms(count: number): string[] {
     return Array.from(terms);
 }
 
-export async function fetchRandomAlbums(): Promise<Album[]> {
+export async function fetchAlbums(): Promise<Album[]> {
     const uniqueMap = new Map<string, Album>();
     const maxAttempts = 3;
     let attempts = 0;

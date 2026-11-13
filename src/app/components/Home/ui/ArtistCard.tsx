@@ -10,10 +10,12 @@ import OnboardingTooltipManager from "../../Tooltips/OnboardingTooltipManager";
 interface ArtistCardProps {
     artist: Artist;
     onClick?: () => void;
+    sectionType?: "artist" | "song" | "album" | null;
 }
 export default function ArtistCard({
     artist,
-    onClick
+    onClick,
+    sectionType,
 }: ArtistCardProps) {
     const { open: menuOpen, close: closeMenu, anchorRef: cardRef, bind, consumeLongPress } =
         useCardContextMenu(true);
@@ -63,7 +65,7 @@ export default function ArtistCard({
                 />
             )}
 
-            <OnboardingTooltipManager id="card-more-options-tip" />
+            <OnboardingTooltipManager id="card-more-options-tip" sectionType={sectionType} />
         </>
     );
 }

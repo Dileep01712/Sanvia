@@ -20,12 +20,14 @@ interface SongCardProps {
     song: Song;
     isAlbum?: boolean;
     onClick?: () => void;
+    sectionType?: "artist" | "song" | "album" | null;
 }
 
 export default function SongCard({
     song,
     isAlbum,
-    onClick
+    onClick,
+    sectionType,
 }: SongCardProps) {
     const isAlbumCard = !!isAlbum || song.type === "album";
     const {
@@ -102,7 +104,7 @@ export default function SongCard({
                     ))}
             </SwipeableCard>
 
-            <OnboardingTooltipManager id="card-more-options-tip" />
+            <OnboardingTooltipManager id="card-more-options-tip" sectionType={sectionType} />
         </>
     );
 }

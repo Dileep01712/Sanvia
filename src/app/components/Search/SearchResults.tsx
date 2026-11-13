@@ -243,7 +243,7 @@ export default function SearchResults({
     const showInitialLoading = isSearchLoading && sanitizedQuery && results.length === 0;
 
     return (
-        <div className="w-full md:px-6">
+        <div className="w-full pt-6 md:pt-0 md:p-6">
             <div className="mb-2 flex w-full items-center gap-3 pl-2 md:my-5.5 md:gap-4">
                 <Button
                     variant="ghost"

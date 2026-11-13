@@ -231,7 +231,7 @@ export const useRelatedSongs = (
 
                     let recommended: Song[] = [];
                     if (data.success && Array.isArray(data.data) && data.data.length) {
-                        const sessionHistory = usePlayerStore.getState().history.map(h => h.song);
+                        const sessionHistory = usePlayerStore.getState().replay.map(h => h.song);
                         const fullContextArray = [...sessionHistory, data.data[0]];
 
                         recommended = await generateRecommendations(

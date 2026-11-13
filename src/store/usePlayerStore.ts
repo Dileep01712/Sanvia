@@ -44,7 +44,7 @@ interface PlayerStore {
     isShuffle: boolean;
     shuffleDeck: number[];
     currentSong: Song | null;
-    history: {
+    replay: {
         song: Song;
         source: PlaybackSource;
         index: number;
@@ -65,11 +65,12 @@ interface PlayerStore {
     albumSongs: Song[];
     homeFeed: Song[];
 
-    madeForYou: Song[];
-    madeForYouGeneratedAt: number;
-    newReleases: Song[];
-    nowTrendingSongs: Song[];
-    viralSongs: Song[];
+    forYou: Song[];
+    forYouGeneratedAt: number;
+    newDops: Song[];
+    charts: Song[];
+    indieWave: Song[];
+    socialTrends: Song[];
     albums: Album[];
     topArtists: Artist[];
 
@@ -81,13 +82,14 @@ interface PlayerStore {
     setLoading: (loading: boolean) => void;
     setContentType: (type: ContentType) => void;
     setContextId: (id: string | null) => void;
-    setMadeForYou: (songs: Song[]) => void;
-    setMadeForYouGeneratedAt: (count: number) => void;
+    setForYou: (songs: Song[]) => void;
+    setForYouGeneratedAt: (count: number) => void;
     setPageData: (
         data: {
-            newReleases: Song[];
-            nowTrendingSongs: Song[];
-            viralSongs: Song[];
+            newDops: Song[];
+            charts: Song[];
+            indieWave: Song[];
+            socialTrends: Song[];
             albums: Album[];
             topArtists: Artist[];
         }
@@ -124,7 +126,7 @@ export const usePlayerStore = create<PlayerStore>()(
             isShuffle: false,
             shuffleDeck: [],
             currentSong: null,
-            history: [],
+            replay: [],
             backStack: [],
 
             queuedSongs: [],
@@ -133,11 +135,12 @@ export const usePlayerStore = create<PlayerStore>()(
             albumSongs: [],
             homeFeed: [],
 
-            madeForYou: [],
-            madeForYouGeneratedAt: 0,
-            newReleases: [],
-            nowTrendingSongs: [],
-            viralSongs: [],
+            forYou: [],
+            forYouGeneratedAt: 0,
+            newDops: [],
+            charts: [],
+            indieWave: [],
+            socialTrends: [],
             albums: [],
             topArtists: [],
 
@@ -147,8 +150,8 @@ export const usePlayerStore = create<PlayerStore>()(
             setLoading: (loading) => set({ loading }),
             setContentType: (type) => set({ contentType: type }),
             setContextId: (id) => set({ contextId: id }),
-            setMadeForYou: (songs) => set({ madeForYou: songs }),
-            setMadeForYouGeneratedAt: (count) => set({ madeForYouGeneratedAt: count }),
+            setForYou: (songs) => set({ forYou: songs }),
+            setForYouGeneratedAt: (count) => set({ forYouGeneratedAt: count }),
             setPageData: (data) => set({ ...data }),
 
             openModal: (item, songs) => {
@@ -281,7 +284,7 @@ export const usePlayerStore = create<PlayerStore>()(
                     currentSong: songToPlay,
                     shuffleDeck: newDeck,
                     selectedItem: isArtistContext ? state.selectedItem : songToPlay,
-                    history: historyItem ? [...state.history, historyItem].slice(-50) : state.history,
+                    replay: historyItem ? [...state.replay, historyItem].slice(-50) : state.replay,
                     backStack: historyItem ? [...state.backStack, historyItem].slice(-50) : state.backStack,
                 };
             }),
@@ -312,7 +315,7 @@ export const usePlayerStore = create<PlayerStore>()(
                             shuffleDeck: prev.shuffleDeck
                         }
                         : null;
-                    const newHistory = historyItem ? [...prev.history, historyItem].slice(-50) : prev.history;
+                    const newHistory = historyItem ? [...prev.replay, historyItem].slice(-50) : prev.replay;
                     const newBackStack = historyItem ? [...prev.backStack, historyItem].slice(-50) : prev.backStack;
 
                     const skippedIds = new Set(
@@ -328,7 +331,7 @@ export const usePlayerStore = create<PlayerStore>()(
                         indices: { ...prev.indices, [source]: idx },
                         currentSong: song,
                         selectedItem: isArtistContext ? state.selectedItem : song,
-                        history: newHistory,
+                        replay: newHistory,
                         backStack: newBackStack,
                         ...(newDeck !== undefined ? { shuffleDeck: newDeck } : {})
                     });
@@ -431,7 +434,7 @@ export const usePlayerStore = create<PlayerStore>()(
                             shuffleDeck: prev.shuffleDeck
                         }
                         : null;
-                    const newHistory = currentHistoryItem ? [...prev.history, currentHistoryItem].slice(-50) : prev.history;
+                    const newHistory = currentHistoryItem ? [...prev.replay, currentHistoryItem].slice(-50) : prev.replay;
 
                     return {
                         activeSource: lastPlayed.source,
@@ -439,7 +442,7 @@ export const usePlayerStore = create<PlayerStore>()(
                         ...(lastPlayed.shuffleDeck ? { shuffleDeck: lastPlayed.shuffleDeck } : {}),
                         currentSong: lastPlayed.song,
                         selectedItem: isArtistContext ? state.selectedItem : lastPlayed.song,
-                        history: newHistory,
+                        replay: newHistory,
                         backStack: newBackStack,
                     };
                 });
@@ -484,7 +487,7 @@ export const usePlayerStore = create<PlayerStore>()(
                     indices: { queued: -1, album: -1, artist: -1, recommended: -1, homeFeed: 0 },
                     isShuffle: false,
                     currentSong: null,
-                    history: historyItem ? [...state.history, historyItem].slice(-50) : state.history,
+                    replay: historyItem ? [...state.replay, historyItem].slice(-50) : state.replay,
                     backStack: historyItem ? [...state.backStack, historyItem].slice(-50) : state.backStack,
                     albumSongs: [],
                     recommendedSongs: [],
@@ -511,9 +514,9 @@ export const usePlayerStore = create<PlayerStore>()(
                 },
             })),
             migrate: (persistedState: unknown) => {
-                const state = persistedState as { history?: Array<{ song: Song | Album;[key: string]: unknown }> };
+                const state = persistedState as { replay?: Array<{ song: Song | Album;[key: string]: unknown }> };
 
-                const rawHistory = state?.history ?? [];
+                const rawHistory = state?.replay ?? [];
                 const seenIds = new Set<string>();
                 const cleanedHistory = [];
 
@@ -530,21 +533,21 @@ export const usePlayerStore = create<PlayerStore>()(
                     cleanedHistory.push(entry);
                 }
 
-                return { ...(persistedState as object), history: cleanedHistory };
+                return { ...(persistedState as object), replay: cleanedHistory };
             },
             partialize: (state) => {
                 const historyToSave = state.currentSong
-                    ? [...state.history, {
+                    ? [...state.replay, {
                         song: state.currentSong,
                         source: state.activeSource,
                         index: state.indices[state.activeSource],
                         indices: state.indices,
                         shuffleDeck: state.shuffleDeck
                     }].slice(-50)
-                    : state.history;
+                    : state.replay;
 
                 return {
-                    history: historyToSave.map(({ song, source, index }) => ({ song, source, index }))
+                    replay: historyToSave.map(({ song, source, index }) => ({ song, source, index }))
                 };
             },
         }

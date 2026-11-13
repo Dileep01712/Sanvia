@@ -12,9 +12,10 @@ import { usePlayerStore } from "@/store/usePlayerStore";
 import OnboardingTooltipManager from "../Tooltips/OnboardingTooltipManager";
 
 interface HomeViewProps {
-    newReleases: Song[];
-    nowTrendingSongs: Song[];
-    viralSongs: Song[];
+    newDops: Song[];
+    charts: Song[];
+    indieWave: Song[];
+    socialTrends: Song[];
     albums: Album[];
     topArtists: Artist[];
 }
@@ -22,9 +23,10 @@ interface HomeViewProps {
 type ModalItem = Song | Album | Artist;
 
 export default function HomeView({
-    newReleases,
-    nowTrendingSongs,
-    viralSongs,
+    newDops,
+    charts,
+    indieWave,
+    socialTrends,
     albums,
     topArtists,
 }: HomeViewProps) {
@@ -44,7 +46,7 @@ export default function HomeView({
 
     const hasHydrated = useRef(false);
     if (!hasHydrated.current) {
-        setPageData({ newReleases, nowTrendingSongs, viralSongs, albums, topArtists });
+        setPageData({ newDops, charts, indieWave, socialTrends, albums, topArtists });
         hasHydrated.current = true;
     }
 

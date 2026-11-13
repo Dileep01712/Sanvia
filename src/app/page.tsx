@@ -1,28 +1,31 @@
 export const dynamic = 'force-dynamic';
 
 import {
-  fetchNowTrendingSongs,
-  fetchNewReleases,
-  fetchRandomAlbums,
+  fetchCharts,
+  fetchNewDrops,
+  fetchIndieWave,
+  fetchSocialTrends,
+  fetchAlbums,
   fetchTopArtists,
-  fetchViralSongs,
 } from "@/lib/songTypes";
 import HomeView from "./components/Home/HomeView";
 
 export default async function App() {
-  const newReleases = await fetchNewReleases();
-  const nowTrendingSongs = await fetchNowTrendingSongs();
-  const viralSongs = await fetchViralSongs();
-  const albums = await fetchRandomAlbums();
+  const newDops = await fetchNewDrops();
+  const charts = await fetchCharts();
+  const indieWave = await fetchIndieWave();
+  const socialTrends = await fetchSocialTrends();
+  const albums = await fetchAlbums();
   const topArtists = (await fetchTopArtists()).sort(
     (a, b) => Number(b.follower_count) - Number(a.follower_count)
   );
 
   return (
     <HomeView
-      newReleases={newReleases}
-      nowTrendingSongs={nowTrendingSongs}
-      viralSongs={viralSongs}
+      newDops={newDops}
+      charts={charts}
+      indieWave={indieWave}
+      socialTrends={socialTrends}
       albums={albums}
       topArtists={topArtists}
     />

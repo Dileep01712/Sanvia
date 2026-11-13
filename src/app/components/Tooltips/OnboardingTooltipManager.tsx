@@ -4,6 +4,7 @@ import OnboardingTooltip from "./OnboardingTooltip";
 
 interface OnboardingTooltipManagerProps {
     id: string;
+    sectionType?: "artist" | "song" | "album" | null;
 }
 
 const TOOLTIPS: TooltipItem[] = [
@@ -40,7 +41,12 @@ const TOOLTIPS: TooltipItem[] = [
     },
 ];
 
-export default function OnboardingTooltipManager({ id }: OnboardingTooltipManagerProps) {
+export default function OnboardingTooltipManager(
+    {
+        id,
+        sectionType
+    }: OnboardingTooltipManagerProps
+) {
     const [isVisible, setIsVisible] = useState(false);
     const [isTouch, setIsTouch] = useState(false);
     const currentTip = TOOLTIPS.find((t) => t.id === id);
@@ -131,15 +137,21 @@ export default function OnboardingTooltipManager({ id }: OnboardingTooltipManage
         if (tipId === "swipe-to-queue-tip") {
             return touchDevice
                 ? "Long-press on any track for more options."
-                : "Right-click on any track for more options.";
+                : "Right-click on any track or click the 3 dots for more options.";
         }
 
         if (tipId === "card-more-options-tip") {
+            if (sectionType === "artist") {
+                return touchDevice
+                    ? "Long-press on this artist for more options."
+                    : "Right-click on this artist for more options.";
+            }
+
             return touchDevice
                 ? "Swipe any card for quick actions, or long-press for more options."
                 : "Swipe any card for quick actions, or right-click for more options.";
         }
-        
+
         return currentTip?.message || "";
     };
 
