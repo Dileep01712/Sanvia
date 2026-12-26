@@ -21,7 +21,7 @@ Sanvia brings together music discovery, playback, queue management, and offline 
 
 ### Music Discovery & Search
 
-Browse a dynamic home feed of the latest releases, trending songs, and top albums. Search for tracks, artists, or albums with paginated results that load on demand.
+Browse a dynamic home feed designed to surface the perfect track for any mood, featuring personalized replays, the latest releases, mainstream charts, curated indie wave tracks, and social trends. Search for tracks, artists, or albums with paginated results that load on demand.
 
 ![Search Page](./assets/images/image_04.webp)
 
@@ -40,7 +40,7 @@ A persistent bottom player on every page that expands into a full-screen immersi
 - Play, pause, seek, repeat, shuffle, and mute
 - Sleep timer with extend and cancel options
 - Offline download directly from the player
-- Double-tap the album artwork on touch devices to skip forward or backward by 5 seconds
+- Continuously tap the left or right side of the album artwork on mobile/touch devices to rapidly skip backward or forward (-5s, -10s, -15s...) with a fluid glassmorphic ripple effect
 - Background color dynamically sampled from the album artwork
 - Native system media controls on lock screen and hardware keys
 
@@ -68,8 +68,8 @@ Switch between Player, Queue, and Related using the tab toggle at the bottom of 
 
 Access rich options for any track, album, or artist without interrupting playback.
 
-- **Desktop**: Right-click any card or track
-- **Mobile**: Long-press any card or track, with haptic feedback where supported
+- **Desktop**: Right-click any card or track, or click the 3-dot menu
+- **Mobile**: Swipe, long-press, or tap the 3-dot menu on any card or track, with haptic feedback where supported
 - Default browser right-click menu is suppressed over interactive elements for a native app feel
 - Options include: Play next, Add to queue, Remove from queue, Download, and Info (quality, size, duration)
 - Album and artist menus can queue the whole collection at once
@@ -92,7 +92,7 @@ Access rich options for any track, album, or artist without interrupting playbac
 
 ### Onboarding
 
-First-time users see contextual tooltips explaining the gestures and options available on the current screen. Each tooltip appears once, is scoped to the screen it describes, and can be dismissed with the button or the Escape key.
+First-time users see device-aware contextual tooltips explaining the gestures and options available on the current screen (automatically adapting instructions for touch vs. mouse users). Each tooltip appears once, is scoped to the screen it describes, and can be dismissed with the button or the Escape key.
 
 ---
 

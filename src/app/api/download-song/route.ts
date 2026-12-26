@@ -1,92 +1,60 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
-    let body;
+export const dynamic = "force-dynamic";
 
+export async function GET(request: Request, { params }: { params: { path: string[] } }) {
     try {
-        body = await request.json();
-    } catch {
-        return NextResponse.json(
-            { error: 'Request aborted or invalid JSON payload.' },
-            { status: 400 }
-        );
-    }
+        const pathArray = params.path;
+        const service = pathArray[0];
+        const apiPath = pathArray.slice(1).join("/");
 
-    try {
-        const { streamingUrl, songTitle, primaryArtists } = body;
+        const { searchParams } = new URL(request.url);
+        const queryString = searchParams.toString();
 
-        if (!streamingUrl || !songTitle || !primaryArtists) {
-            return NextResponse.json(
-                { error: 'Missing streamingUrl or songTitle or primaryArtists' },
-                { status: 400 }
-            );
+        let targetBaseUrl = "";
+
+        if (service === "listenfree") {
+            if (!process.env.LISTENFREE_API_URL) {
+                return new NextResponse("Listenfree API URL not configured", { status: 500 });
+            }
+            targetBaseUrl = process.env.LISTENFREE_API_URL;
+        } else if (service === "saavn") {
+            if (!process.env.SAAVN_API_URL) {
+                return new NextResponse("Saavn API URL not configured", { status: 500 });
+            }
+            targetBaseUrl = process.env.SAAVN_API_URL;
+        } else if (service === "sanvia") {
+            if (!process.env.SANVIA_BASE_API_URL) {
+                return new NextResponse("Sanvia base API not configured", { status: 500 });
+            }
+            targetBaseUrl = process.env.SANVIA_BASE_API_URL;
+        } else {
+            return new NextResponse("Invalid service requested", { status: 400 });
         }
 
-        const response = await fetch(streamingUrl, {
+        const finalUrl = `${targetBaseUrl}/${apiPath}${queryString ? `?${queryString}` : ""}`;
+
+        const response = await fetch(finalUrl, {
+            method: "GET",
             cache: "no-store",
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                "Accept": "application/json",
+            },
         });
 
         if (!response.ok) {
-            return NextResponse.json(
-                { error: `Failed to fetch audio: ${response.status}` },
-                { status: response.status }
-            );
+            throw new Error(`Third-party API failed with status: ${response.status}`);
         }
 
-        if (!response.body) {
-            return NextResponse.json(
-                { error: 'No response body' },
-                { status: 500 }
-            );
-        }
-
-        const contentLength = response.headers.get("content-length");
-
-        const cleanTitle = songTitle
-            .replace(/&quot;/g, "'")
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/["″]/g, "”")
-            .replace(/[/\\?%*:|<>]/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
-
-        const cleanArtist = (primaryArtists || "Unknown Artist")
-            .replace(/&quot;/g, "'")
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/["″]/g, "”")
-            .replace(/[/\\?%*:|<>]/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
-
-        const fileName = `${cleanTitle} - ${cleanArtist} (320K) - Sanvia.mp3`;
-
-        const headers = new Headers();
-        headers.set('Content-Type', response.headers.get('content-type') || 'audio/mpeg');
-        if (contentLength) {
-            headers.set('Content-Length', contentLength);
-        }
-
-        const encodedFileName = encodeURIComponent(fileName);
-        headers.set(
-            'Content-Disposition',
-            `attachment; filename="Sanvia_Audio.mp3"; filename*=UTF-8''${encodedFileName}`
-        );
-
-        return new NextResponse(response.body, {
-            status: 200,
-            headers,
+        const data = await response.json();
+        return NextResponse.json(data, {
+            headers: {
+                "Cache-Control": "no-store, max-age=0",
+            },
         });
     } catch (error) {
-        console.error("Download error: ", error);
-        return NextResponse.json(
-            { error: "Internal server error" },
-            { status: 500 }
-        );
+        console.error("UNIVERSAL PROXY ERROR:", error);
+        return new NextResponse("Internal Server Error fetching data", { status: 500 });
     }
 }

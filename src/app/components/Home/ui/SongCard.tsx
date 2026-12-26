@@ -58,6 +58,7 @@ export default function SongCard({
                             alt={song.name}
                             width={212}
                             height={214}
+                            crossOrigin="anonymous"
                             unoptimized
                             loading="lazy"
                             draggable={false}

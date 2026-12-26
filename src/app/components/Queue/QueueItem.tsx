@@ -195,6 +195,7 @@ function QueueItem({
                             alt="Song cover"
                             width={65}
                             height={65}
+                            crossOrigin="anonymous"
                             unoptimized
                             loading="lazy"
                             className="object-cover rounded-md pointer-events-none select-none transform-gpu"

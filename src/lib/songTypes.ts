@@ -50,7 +50,6 @@ interface RawAlbum {
     };
 }
 
-const SANVIA_BASE_API = process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL;
 const TRENDING_PLAYLIST_ID = process.env.NEXT_PUBLIC_CHARTS_PLAYLIST_ID;
 const PLAYLIST_BY_ID_API = process.env.NEXT_PUBLIC_PLAYLIST_BY_ID_API_URL;
 const INDIE_PLAYLIST_ID = process.env.NEXT_PUBLIC_INDIE_WAVE_PLAYLIST_ID;
@@ -75,7 +74,6 @@ interface WeightedArtist {
     name: string;
     weight: number;
 }
-
 
 const DEFAULT_LIST_SIZE = 12;
 const TARGET_SONGS = DEFAULT_LIST_SIZE;
@@ -114,14 +112,24 @@ const extractArtistString = (song: Song): string => {
 };
 
 const extractImage = (image: RawSongItem["image"]): string =>
-    typeof image === "string" ? image : (Array.isArray(image) ? image.find(i => i.quality === "500x500")?.url || image[0]?.url || "" : "");
+    typeof image === "string"
+        ? image
+        : Array.isArray(image)
+            ? image.find(i => i.quality === "500x500")?.url || image[0]?.url || ""
+            : "";
 
 const extractDownloadUrl = (item: RawSongItem): string =>
-    Array.isArray(item.downloadUrl) ? item.downloadUrl.find(q => q.quality === "320kbps")?.url || item.downloadUrl[0]?.url || "" : item.url || "";
+    Array.isArray(item.downloadUrl)
+        ? item.downloadUrl.find(q => q.quality === "320kbps")?.url || item.downloadUrl[0]?.url || ""
+        : item.url || "";
 
 const parseItem = (item: RawSongItem): Song | null => {
     if (!item.id) return null;
-    const rawArtists = item.primaryArtists || item.artists?.primary?.map(a => a.name).join(", ") || item.artists?.all?.map(a => a.name).join(", ") || "";
+    const rawArtists =
+        item.primaryArtists ||
+        item.artists?.primary?.map(a => a.name).join(", ") ||
+        item.artists?.all?.map(a => a.name).join(", ") ||
+        "";
     const downloadUrl = extractDownloadUrl(item);
 
     return {
@@ -146,7 +154,10 @@ const parseSongsDeduped = (items: RawSongItem[]): Song[] => {
         const parsed = parseItem(item);
         if (!parsed) return acc;
         const key = sanitizeName(parsed.name);
-        if (!seen.has(key)) { seen.add(key); acc.push(parsed); }
+        if (!seen.has(key)) {
+            seen.add(key);
+            acc.push(parsed);
+        }
         return acc;
     }, []);
 };
@@ -158,7 +169,9 @@ const extractHistoryArtists = (history: { song: Song }[]): WeightedArtist[] => {
             .split(",")
             .map(a => a.trim())
             .filter(a => a && a !== "Unknown Artist")
-            .forEach((name, idx) => weights[name] = (weights[name] ?? 0) + (idx === 0 ? 2 : 1));
+            .forEach((name, idx) => {
+                weights[name] = (weights[name] ?? 0) + (idx === 0 ? 2 : 1);
+            });
     });
 
     return Object.entries(weights)
@@ -175,14 +188,27 @@ function shuffleArray<T>(array: T[]): T[] {
     return arr;
 }
 
+const getSanviaApiBase = (): string | undefined =>
+    typeof window === "undefined"
+        ? process.env.SANVIA_BASE_API_URL || process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL
+        : process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL;
+
 export async function fetchForYou(history: { song: Song }[]): Promise<Song[]> {
     const SEARCH_API = process.env.NEXT_PUBLIC_SONG_SEARCH_PRIMARY_API_URL;
     if (!SEARCH_API) return [];
 
     const historyArtists = extractHistoryArtists(history);
 
-    const fetchRawResults = async (url: string) => fetch(url).then(r => r.ok ? r.json() : []).then(extractResults).catch(() => []);
-    const fetchArtistSongs = async (artist: string, pages = 3) => parseSongsDeduped(await fetchRawResults(`${SEARCH_API}${encodeURIComponent(artist)}&page=${Math.floor(Math.random() * pages) + 1}`));
+    const fetchRawResults = async (url: string) =>
+        fetch(url, { cache: "no-store" })
+            .then(r => (r.ok ? r.json() : []))
+            .then(extractResults)
+            .catch(() => []);
+
+    const fetchArtistSongs = async (artist: string, pages = 3) =>
+        parseSongsDeduped(
+            await fetchRawResults(`${SEARCH_API}${encodeURIComponent(artist)}&page=${Math.floor(Math.random() * pages) + 1}`)
+        );
 
     const allSuggestions: Song[] = [];
     const pickedNames = new Set<string>();
@@ -229,17 +255,21 @@ export async function fetchForYou(history: { song: Song }[]): Promise<Song[]> {
         const pools = await Promise.all(seeds.map(a => fetchArtistSongs(a.name, 3)));
         const totalWeight = Math.max(1, seeds.reduce((sum, a) => sum + a.weight, 0));
 
-        const caps = new Map(seeds.map(a => [
-            a.name.toLowerCase(),
-            Math.max(1, Math.min(ABSOLUTE_MAX_PER_ARTIST, Math.round((a.weight / totalWeight) * TARGET_SONGS)))
-        ]));
+        const caps = new Map(
+            seeds.map(a => [
+                a.name.toLowerCase(),
+                Math.max(1, Math.min(ABSOLUTE_MAX_PER_ARTIST, Math.round((a.weight / totalWeight) * TARGET_SONGS))),
+            ])
+        );
 
         selectSongs(pools, key => caps.get(key) ?? 1);
         if (allSuggestions.length < TARGET_SONGS) selectSongs(pools, () => ABSOLUTE_MAX_PER_ARTIST);
     }
 
     if (allSuggestions.length < TARGET_SONGS) {
-        const fallbackSeeds = shuffleArray([...ARTIST_BUCKETS]).slice(0, FALLBACK_SEED_LIMIT).map(b => b[Math.floor(Math.random() * b.length)]);
+        const fallbackSeeds = shuffleArray([...ARTIST_BUCKETS])
+            .slice(0, FALLBACK_SEED_LIMIT)
+            .map(b => b[Math.floor(Math.random() * b.length)]);
 
         const pools = await Promise.all(fallbackSeeds.map(a => fetchArtistSongs(a, 1)));
         selectSongs(pools, () => 2);
@@ -255,20 +285,16 @@ export async function fetchForYou(history: { song: Song }[]): Promise<Song[]> {
 }
 
 export async function fetchNewDrops(retries = 3): Promise<Song[]> {
-    const apiBase = process.env.SANVIA_BASE_API_URL || process.env.NEXT_PUBLIC_SANVIA_BASE_API_URL;
+    const apiBase = getSanviaApiBase();
     if (!apiBase) {
         return [];
     }
 
     for (let attempt = 0; attempt <= retries; attempt++) {
         try {
-            const targetUrl = apiBase.includes('/api/proxy')
-                ? `${process.env.SANVIA_BASE_API_URL}/new-releases`
-                : `${apiBase}/new-releases`;
-
-            const response = await fetch(targetUrl, {
+            const response = await fetch(`${apiBase}/new-releases`, {
                 cache: "no-store",
-                signal: AbortSignal.timeout(10000)
+                signal: AbortSignal.timeout(10000),
             });
 
             if (!response.ok) {
@@ -277,7 +303,7 @@ export async function fetchNewDrops(retries = 3): Promise<Song[]> {
 
             const data = await response.json();
             if (!Array.isArray(data)) {
-                console.warn('Unexpected data format, expected array');
+                console.warn("Unexpected data format, expected array");
                 return [];
             }
 
@@ -289,7 +315,6 @@ export async function fetchNewDrops(retries = 3): Promise<Song[]> {
                 downloadUrl: item.downloadUrl || "",
                 type: item.type || "song",
             })) as Song[];
-
         } catch (err) {
             console.error(`Attempt ${attempt} failed:`, err);
             if (attempt === retries) {
@@ -306,14 +331,14 @@ export async function fetchNewDrops(retries = 3): Promise<Song[]> {
 export async function fetchCharts(): Promise<Song[]> {
     const LIMIT = 12;
 
-    if (!PLAYLIST_BY_ID_API) {
+    if (!PLAYLIST_BY_ID_API || !TRENDING_PLAYLIST_ID) {
         return [];
     }
 
     const endpoint = `${PLAYLIST_BY_ID_API}${TRENDING_PLAYLIST_ID}&limit=${LIMIT}`;
 
     try {
-        const response = await fetch(endpoint);
+        const response = await fetch(endpoint, { cache: "no-store" });
         if (!response.ok) {
             return [];
         }
@@ -363,7 +388,6 @@ export async function fetchCharts(): Promise<Song[]> {
                 streamingUrl,
             } as Song;
         });
-
     } catch (error) {
         console.error(error);
         return [];
@@ -380,7 +404,7 @@ export async function fetchIndieWave(): Promise<Song[]> {
     const endpoint = `${PLAYLIST_BY_ID_API}${INDIE_PLAYLIST_ID}&limit=${LIMIT}`;
 
     try {
-        const response = await fetch(endpoint);
+        const response = await fetch(endpoint, { cache: "no-store" });
         if (!response.ok) return [];
 
         const data = await response.json();
@@ -424,7 +448,6 @@ export async function fetchIndieWave(): Promise<Song[]> {
                 streamingUrl: downloadUrl || "",
             } as Song;
         });
-
     } catch (error) {
         console.error("Failed to fetch indie wave songs:", error);
         return [];
@@ -441,7 +464,7 @@ export async function fetchSocialTrends(): Promise<Song[]> {
     const endpoint = `${PLAYLIST_BY_ID_API}${VIRAL_PLAYLIST_ID}&limit=${LIMIT}`;
 
     try {
-        const response = await fetch(endpoint);
+        const response = await fetch(endpoint, { cache: "no-store" });
         if (!response.ok) return [];
 
         const data = await response.json();
@@ -485,7 +508,6 @@ export async function fetchSocialTrends(): Promise<Song[]> {
                 streamingUrl: downloadUrl || "",
             } as Song;
         });
-
     } catch (error) {
         console.error("Failed to fetch social trends songs:", error);
         return [];
@@ -498,7 +520,7 @@ async function searchAlbums(term: string, limit = 20, page = 0): Promise<Album[]
     const url = `${ALBUM_SEARCH_API}${encodeURIComponent(term)}&limit=${limit}&page=${page}`;
 
     try {
-        const res = await fetch(url, { cache: "no-cache" });
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) return [];
 
         const json = await res.json();
@@ -532,7 +554,7 @@ async function searchAlbums(term: string, limit = 20, page = 0): Promise<Album[]
 }
 
 function generateRandomTwoLetterTerms(count: number): string[] {
-    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const letters = "abcdefghijklmnopqrstuvwxyz";
     const terms = new Set<string>();
     while (terms.size < count) {
         const firstLetter = letters[Math.floor(Math.random() * 26)];
@@ -573,7 +595,7 @@ export async function fetchAlbums(): Promise<Album[]> {
     }
 
     if (uniqueMap.size < 12) {
-        const fallbackTerm = 'hindi';
+        const fallbackTerm = "hindi";
         const fallbackPage = Math.floor(Math.random() * 6);
         const fallbackAlbums = await searchAlbums(fallbackTerm, 20, fallbackPage);
 
@@ -591,15 +613,19 @@ export async function fetchAlbums(): Promise<Album[]> {
 }
 
 export async function fetchTopArtists(): Promise<Artist[]> {
-    if (!SANVIA_BASE_API) {
-        throw new Error("Render API URL not set in environment variables.");
+    const apiBase = getSanviaApiBase();
+    if (!apiBase) {
+        return [];
     }
 
     try {
-        const response = await fetch(`${SANVIA_BASE_API}/top-artists`, { cache: "no-store" });
+        const response = await fetch(`${apiBase}/top-artists`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+        });
 
         if (!response.ok) {
-            throw new Error(`Failed to fetch top artists: ${response.statusText}`);
+            throw new Error(`Failed to fetch top artists: ${response.status} ${response.statusText}`);
         }
 
         const data = await response.json();
@@ -614,10 +640,10 @@ export async function fetchTopArtists(): Promise<Artist[]> {
             })) as Artist[];
         }
 
-        throw new Error("Unexpected data format from API");
+        return [];
     } catch (error) {
         console.error("Error fetching top artists:", error);
-        throw error;
+        return [];
     }
 }
 
@@ -724,7 +750,6 @@ export async function downloadSong(
         }, 1500);
 
         onProgress(100);
-
     } catch (error) {
         onProgress(0);
 

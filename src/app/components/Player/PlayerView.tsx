@@ -21,7 +21,7 @@ import { useImageColor } from "../Home/hooks/useImageColor";
 import OnboardingTooltipManager from "../Tooltips/OnboardingTooltipManager";
 import { usePlayerStore, ModalItem } from "@/store/usePlayerStore";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck } from "lucide-react";
 import {
     formatTime,
     decodeHTMLEntities,
@@ -36,6 +36,8 @@ import {
     faForwardStep,
     faCircleNotch
 } from "@fortawesome/free-solid-svg-icons";
+
+const MAX_IMAGE_RETRIES = 3;
 
 const isArtist = (item: ModalItem | null): item is Artist => !!item && "follower_count" in item;
 
@@ -148,6 +150,13 @@ export default function PlayerView() {
 
     const dynamicBgColor = useImageColor(image);
 
+    const imageSrc = useMemo(() => {
+        if (!image) return "";
+        if (retryKey === 0) return image;
+        const separator = image.includes("?") ? "&" : "?";
+        return `${image}${separator}retry=${retryKey}`;
+    }, [image, retryKey]);
+
     useEffect(() => {
         if (isModalOpen && title) {
             const cleanTitle = decodeHTMLEntities(title);
@@ -184,7 +193,7 @@ export default function PlayerView() {
             downloadUrl.includes("/album/") ||
             (albumData?.url && albumData.url.includes("/album/")) ||
             (currentSong?.url && currentSong.url.includes("/album/")) ||
-            (currentSong?.downloadUrl && typeof currentSong.downloadUrl === 'string' && currentSong.downloadUrl.includes("/album/"));
+            (currentSong?.downloadUrl && typeof currentSong.downloadUrl === "string" && currentSong.downloadUrl.includes("/album/"));
 
         if (isAlbumContainer && activeSource === "homeFeed" && fetchedAlbumSongs.length > 0 && contextId === currentSong?.id) {
             play("album", 0);
@@ -202,16 +211,16 @@ export default function PlayerView() {
     }, [image]);
 
     useEffect(() => {
-        let retryTimer: NodeJS.Timeout;
-        if (imageError && image) {
-            retryTimer = setTimeout(() => {
-                setImageError(false);
-                setIsImageLoaded(false);
-                setRetryKey(prev => prev + 1);
-            }, 3000);
-        }
+        if (!imageError || !image || retryKey >= MAX_IMAGE_RETRIES) return;
+
+        const retryTimer = setTimeout(() => {
+            setImageError(false);
+            setIsImageLoaded(false);
+            setRetryKey(prev => prev + 1);
+        }, 3000);
+
         return () => clearTimeout(retryTimer);
-    }, [imageError, image]);
+    }, [imageError, image, retryKey]);
 
     const assignAudioRef = useCallback((el: HTMLAudioElement | null) => {
         internalAudioRef.current = el;
@@ -340,30 +349,22 @@ export default function PlayerView() {
             } else if (e.ctrlKey && e.key.toLowerCase() === "x") {
                 e.preventDefault();
                 handleClose(e);
-            }
-
-            else if (e.ctrlKey && e.key === "ArrowRight") {
+            } else if (e.ctrlKey && e.key === "ArrowRight") {
                 e.preventDefault();
                 if (!e.repeat) handleNext();
             } else if (e.ctrlKey && e.key === "ArrowLeft") {
                 e.preventDefault();
                 if (!e.repeat) previous();
-            }
-
-            else if (!e.ctrlKey && !e.shiftKey && e.key === "ArrowRight") {
+            } else if (!e.ctrlKey && !e.shiftKey && e.key === "ArrowRight") {
                 e.preventDefault();
                 seekBySeconds(5);
             } else if (!e.ctrlKey && !e.shiftKey && e.key === "ArrowLeft") {
                 e.preventDefault();
                 seekBySeconds(-5);
-            }
-
-            else if (e.code === "Space") {
+            } else if (e.code === "Space") {
                 e.preventDefault();
                 togglePlay();
-            }
-
-            else if (e.key.toLowerCase() === "r" && isBareKey) {
+            } else if (e.key.toLowerCase() === "r" && isBareKey) {
                 e.preventDefault();
                 toggleRepeat();
             } else if (e.key.toLowerCase() === "s" && isBareKey) {
@@ -378,9 +379,7 @@ export default function PlayerView() {
             } else if (e.shiftKey && e.key.toLowerCase() === "c") {
                 e.preventDefault();
                 if (cancelDownload) cancelDownload();
-            }
-
-            else if (e.shiftKey && e.key === "ArrowRight") {
+            } else if (e.shiftKey && e.key === "ArrowRight") {
                 e.preventDefault();
                 setActiveTab((prevTab) => {
                     const tabs = (["player", "queue", "related"] as const).filter(t => t !== "queue" || queuedSongs.length > 0);
@@ -465,7 +464,8 @@ export default function PlayerView() {
                             : "rounded-t-3xl fixed bottom-0 left-0 right-0 w-[calc(100%-1rem)] max-w-100 sm:max-w-none sm:w-110 md:w-130 h-25 pb-[env(safe-area-inset-bottom)] md:relative md:inset-auto"
                         }
                 `}>
-                    <div className="absolute inset-0 pointer-events-none"
+                    <div
+                        className="absolute inset-0 pointer-events-none"
                         style={{
                             background: `linear-gradient(180deg, ${dynamicBgColor || "#1e1e2f"} 0%, black 100%)`,
                             opacity: `${(isExpanded && isImageLoaded) ? 0.95 : 1}`,
@@ -511,20 +511,20 @@ export default function PlayerView() {
                                             onClick={isArtworkTapEnabled ? handleArtworkClick : undefined}
                                             style={{ touchAction: isArtworkTapEnabled ? "manipulation" : "auto" }}
                                         >
-
                                             {(!isImageLoaded || imageError || !image) && (
                                                 <div className={`absolute inset-0 bg-white/5 animate-pulse z-0
                                                     ${isArtistView ? "rounded-full" : (isExpanded ? "rounded-3xl" : "rounded-md")}
                                                 `} />
                                             )}
 
-                                            {image && (
+                                            {imageSrc && (
                                                 <Image
                                                     key={`${image}-${retryKey}`}
-                                                    src={retryKey > 0 ? `${image}?retry=${retryKey}` : image}
+                                                    src={imageSrc}
                                                     alt={decodeHTMLEntities(title)}
                                                     width={isExpanded ? 400 : 65}
                                                     height={isExpanded ? 400 : 65}
+                                                    crossOrigin="anonymous"
                                                     priority
                                                     fetchPriority="high"
                                                     unoptimized={true}
@@ -607,29 +607,27 @@ export default function PlayerView() {
                                         </div>
 
                                         {!isExpanded && !isArtistView && (
-                                            <>
-                                                <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
-                                                    <button
-                                                        onClick={togglePlay}
-                                                        title={isLoading ? "Loading..." : isPlaying ? "Pause (Space)" : "Play (Space)"}
-                                                        className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-110 active:scale-95 transition-all duration-200 shadow-[0_0_15px_rgba(255,255,255,0.3)] transform-gpu cursor-pointer"
-                                                    >
-                                                        <FontAwesomeIcon
-                                                            icon={isLoading ? faCircleNotch : (isPlaying ? faPause : faPlay)}
-                                                            spin={isLoading}
-                                                            className={`w-4 h-4 ${(!isPlaying && !isLoading) ? "ml-0.5" : ""}`}
-                                                        />
-                                                    </button>
+                                            <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
+                                                <button
+                                                    onClick={togglePlay}
+                                                    title={isLoading ? "Loading..." : isPlaying ? "Pause (Space)" : "Play (Space)"}
+                                                    className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-110 active:scale-95 transition-all duration-200 shadow-[0_0_15px_rgba(255,255,255,0.3)] transform-gpu cursor-pointer"
+                                                >
+                                                    <FontAwesomeIcon
+                                                        icon={isLoading ? faCircleNotch : (isPlaying ? faPause : faPlay)}
+                                                        spin={isLoading}
+                                                        className={`w-4 h-4 ${(!isPlaying && !isLoading) ? "ml-0.5" : ""}`}
+                                                    />
+                                                </button>
 
-                                                    <button
-                                                        onClick={handleNext}
-                                                        title="Next (Ctrl + →)"
-                                                        className="w-5 cursor-pointer text-white/90 hover:text-white transition-all duration-200 hover:translate-x-0.5"
-                                                    >
-                                                        <FontAwesomeIcon icon={faForwardStep} size="lg" />
-                                                    </button>
-                                                </div>
-                                            </>
+                                                <button
+                                                    onClick={handleNext}
+                                                    title="Next (Ctrl + →)"
+                                                    className="w-5 cursor-pointer text-white/90 hover:text-white transition-all duration-200 hover:translate-x-0.5"
+                                                >
+                                                    <FontAwesomeIcon icon={faForwardStep} size="lg" />
+                                                </button>
+                                            </div>
                                         )}
 
                                         {!isExpanded && isArtistView && (
@@ -711,7 +709,6 @@ export default function PlayerView() {
                                     {isArtistView && isExpanded && (
                                         <div className="flex justify-center items-center mt-2.5 select-none">
                                             <div className="inline-flex w-fit mx-auto gap-4 items-center bg-white/5 backdrop-blur-md border border-white/10 p-1.25 rounded-full shadow-sm">
-
                                                 <Button
                                                     type="button"
                                                     variant="ghost"

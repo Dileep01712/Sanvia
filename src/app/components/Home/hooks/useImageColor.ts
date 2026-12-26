@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const FALLBACK_COLOR = "rgb(9, 9, 11)";
 
-const extractDominantColor = (img: HTMLImageElement): string => {
+const extractDominantColor = (img: HTMLImageElement): string | null => {
     const SAMPLE_SIZE = 150;
     const canvas = document.createElement("canvas");
 
@@ -16,12 +16,11 @@ const extractDominantColor = (img: HTMLImageElement): string => {
     let data: Uint8ClampedArray;
     try {
         data = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
-    } catch (error) {
-        console.warn("useImageColor: Unable to read image data (CORS?)", error);
-        return FALLBACK_COLOR;
+    } catch {
+        return null;
     }
 
-    const bins = new Map<string, { r: number, g: number, b: number, count: number }>();
+    const bins = new Map<string, { r: number; g: number; b: number; count: number }>();
     const MIN_BRIGHTNESS = 40;
 
     for (let i = 0; i < data.length; i += 4) {
@@ -49,7 +48,7 @@ const extractDominantColor = (img: HTMLImageElement): string => {
     }
 
     const sortedBins = Array.from(bins.values()).sort((a, b) => b.count - a.count);
-    const selectedBins: { r: number, g: number, b: number, count: number }[] = [];
+    const selectedBins: { r: number; g: number; b: number; count: number }[] = [];
     const DISTANCE_THRESHOLD = 50;
 
     for (const bin of sortedBins) {
@@ -57,7 +56,11 @@ const extractDominantColor = (img: HTMLImageElement): string => {
 
         const isDistinct = selectedBins.every(
             (selected) =>
-                Math.sqrt((bin.r - selected.r) ** 2 + (bin.g - selected.g) ** 2 + (bin.b - selected.b) ** 2) >= DISTANCE_THRESHOLD
+                Math.sqrt(
+                    (bin.r - selected.r) ** 2 +
+                    (bin.g - selected.g) ** 2 +
+                    (bin.b - selected.b) ** 2
+                ) >= DISTANCE_THRESHOLD
         );
 
         if (isDistinct) selectedBins.push(bin);
@@ -70,7 +73,9 @@ const extractDominantColor = (img: HTMLImageElement): string => {
     if (selectedBins.length === 0) return FALLBACK_COLOR;
 
     let totalWeight = 0;
-    let blendedR = 0, blendedG = 0, blendedB = 0;
+    let blendedR = 0;
+    let blendedG = 0;
+    let blendedB = 0;
 
     for (const bin of selectedBins) {
         const weight = Math.sqrt(bin.count);
@@ -82,7 +87,9 @@ const extractDominantColor = (img: HTMLImageElement): string => {
 
     const clamp = (val: number) => Math.min(255, Math.max(MIN_BRIGHTNESS, val));
 
-    return `rgb(${Math.round(clamp(blendedR / totalWeight))}, ${Math.round(clamp(blendedG / totalWeight))}, ${Math.round(clamp(blendedB / totalWeight))})`;
+    return `rgb(${Math.round(clamp(blendedR / totalWeight))}, ${Math.round(
+        clamp(blendedG / totalWeight)
+    )}, ${Math.round(clamp(blendedB / totalWeight))})`;
 };
 
 export const useImageColor = (imageUrl: string) => {
@@ -95,29 +102,60 @@ export const useImageColor = (imageUrl: string) => {
         }
 
         let isActive = true;
-        const img = new Image();
-        img.crossOrigin = "anonymous";
+        let currentImg: HTMLImageElement | null = null;
 
-        const handleLoad = () => {
-            if (!isActive) return;
-            setColor(extractDominantColor(img));
+        const loadImage = (src: string, hasRetried: boolean) => {
+            const img = new Image();
+            currentImg = img;
+            img.crossOrigin = "anonymous";
+
+            let settled = false;
+
+            const retryWithCacheBuster = () => {
+                if (!isActive || hasRetried) {
+                    if (isActive) setColor(FALLBACK_COLOR);
+                    return;
+                }
+
+                const cacheBuster = imageUrl.includes("?") ? "&_cb=" : "?_cb=";
+                loadImage(`${imageUrl}${cacheBuster}${Date.now()}`, true);
+            };
+
+            const handleLoad = () => {
+                if (!isActive || settled || img.naturalWidth === 0) return;
+                settled = true;
+
+                const extracted = extractDominantColor(img);
+                if (extracted === null) {
+                    retryWithCacheBuster();
+                    return;
+                }
+
+                setColor(extracted);
+            };
+
+            img.onload = handleLoad;
+            img.onerror = () => {
+                if (!isActive || settled) return;
+                settled = true;
+                retryWithCacheBuster();
+            };
+
+            img.src = src;
+
+            if (img.complete && img.naturalWidth > 0) {
+                handleLoad();
+            }
         };
 
-        img.onload = handleLoad;
-
-        img.onerror = () => {
-            if (isActive) setColor(FALLBACK_COLOR);
-        };
-
-        const cacheBuster = imageUrl.includes("?") ? "&_cb=" : "?_cb=";
-        img.src = `${imageUrl}${cacheBuster}${Date.now()}`;
-
-        if (img.complete) {
-            handleLoad();
-        }
+        loadImage(imageUrl, false);
 
         return () => {
             isActive = false;
+            if (currentImg) {
+                currentImg.onload = null;
+                currentImg.onerror = null;
+            }
         };
     }, [imageUrl]);
 

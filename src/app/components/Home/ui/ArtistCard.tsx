@@ -38,6 +38,7 @@ export default function ArtistCard({
                         alt={artist.name}
                         width={212}
                         height={212}
+                        crossOrigin="anonymous"
                         unoptimized
                         loading="lazy"
                         draggable={false}
