@@ -42,14 +42,14 @@ export const useRelatedSongs = (
 
     const fetchIdRef = useRef(0);
     const abortControllerRef = useRef<AbortController | null>(null);
-    const lastFetched = useRef({ album: '', recs: '', artist: '' });
+    const lastFetched = useRef({ album: "", recs: "", artist: "" });
 
     const reset = useCallback(() => {
         if (abortControllerRef.current) {
             abortControllerRef.current.abort();
             abortControllerRef.current = null;
         }
-        lastFetched.current = { album: '', recs: '', artist: '' };
+        lastFetched.current = { album: "", recs: "", artist: "" };
 
         setLoading(true);
         setAlbumSongs([]);
@@ -79,7 +79,7 @@ export const useRelatedSongs = (
             const state = usePlayerStore.getState();
             const activeSource = state.activeSource;
 
-            if (activeSource === 'queued') {
+            if (activeSource === "queued") {
                 if (!isStale()) setLoading(false);
                 return;
             }
@@ -106,54 +106,62 @@ export const useRelatedSongs = (
 
             const parsedDownloadUrl = getBestQualityDownload(currentSong?.downloadUrl);
 
-            let albumUrl = '';
+            let albumUrl = "";
             const albumData = currentSong?.album as { url?: string };
 
-            if (albumData?.url?.includes('/album/')) {
+            if (albumData?.url?.includes("/album/")) {
                 albumUrl = albumData.url;
-            } else if (typeof currentSong?.downloadUrl === 'string' && currentSong.downloadUrl.includes('/album/')) {
+            } else if (typeof currentSong?.downloadUrl === "string" && currentSong.downloadUrl.includes("/album/")) {
                 albumUrl = currentSong.downloadUrl;
-            } else if (typeof parsedDownloadUrl === 'string' && parsedDownloadUrl.includes('/album/')) {
+            } else if (typeof parsedDownloadUrl === "string" && parsedDownloadUrl.includes("/album/")) {
                 albumUrl = parsedDownloadUrl;
-            } else if (typeof currentSong?.url === 'string' && currentSong.url.includes('/album/')) {
+            } else if (typeof currentSong?.url === "string" && currentSong.url.includes("/album/")) {
                 albumUrl = currentSong.url;
             }
 
-            const isExplicitAlbum = currentSong?.type === 'album';
-            const isExplicitSong = currentSong?.type === 'song';
+            const isAlbumLinkContainer =
+                (typeof currentSong?.downloadUrl === "string" && currentSong.downloadUrl.includes("/album/")) ||
+                (typeof parsedDownloadUrl === "string" && parsedDownloadUrl.includes("/album/")) ||
+                (typeof currentSong?.url === "string" && currentSong.url.includes("/album/"));
+
+            const isExplicitAlbum = currentSong?.type === "album" || isAlbumLinkContainer;
+            const isExplicitSong = currentSong?.type === "song" && !isAlbumLinkContainer;
             const isAlbumContext = !!albumUrl;
             const isSongContext = !!currentSong?.id;
-            const isForeground = activeSource === 'homeFeed';
+            const isForeground = activeSource === "homeFeed";
+
+            const isPlayingFetchedAlbumSong =
+                activeSource === "album" &&
+                !!currentSong?.id &&
+                state.albumSongs.some((s) => s.id === currentSong.id);
+
             const isBackgroundFetch =
                 isLastInSource &&
-                (activeSource === 'album' || activeSource === 'recommended' || activeSource === 'artist');
+                (
+                    (activeSource === "album" && currentArray.length > 1) ||
+                    activeSource === "recommended" ||
+                    activeSource === "artist"
+                );
 
-            let intent: 'album' | 'recommended' | 'artist' | null = null;
+            let intent: "album" | "recommended" | "artist" | null = null;
 
             if (isBackgroundFetch) {
-                intent = 'recommended';
-            }
-            else if (activeSource === 'recommended') {
+                intent = "recommended";
+            } else if (activeSource === "recommended" || isPlayingFetchedAlbumSong) {
                 intent = null;
-            }
-            else if (
-                isExplicitAlbum ||
-                (isAlbumContext && (!isExplicitSong || (activeSource === 'album' && albumUrl === lastFetched.current.album)))
-            ) {
-                intent = 'album';
-            }
-            else if (isExplicitSong || isSongContext) {
-                intent = 'recommended';
-            }
-            else if (!currentSong && artistName?.trim()) {
-                intent = 'artist';
+            } else if (isExplicitAlbum || (isAlbumContext && !isExplicitSong)) {
+                intent = "album";
+            } else if (isExplicitSong || isSongContext) {
+                intent = "recommended";
+            } else if (!currentSong && artistName?.trim()) {
+                intent = "artist";
             }
 
             if (!intent) {
                 if (!isStale()) {
-                    if (activeSource === 'album') setContentType('album');
-                    else if (activeSource === 'recommended') setContentType('recommended');
-                    else if (activeSource === 'artist') setContentType('artist');
+                    if (activeSource === "album") setContentType("album");
+                    else if (activeSource === "recommended") setContentType("recommended");
+                    else if (activeSource === "artist") setContentType("artist");
                     setLoading(false);
                 }
                 return;
@@ -162,34 +170,32 @@ export const useRelatedSongs = (
             try {
                 const prepareFetch = () => {
                     if (!isBackgroundFetch) {
-                        setContentType(intent as 'album' | 'recommended' | 'artist');
+                        setContentType(intent as "album" | "recommended" | "artist");
                         setAlbumSongs([]);
                         setRecommendedSongs([]);
-                    } else {
-                        if (intent === 'recommended' && currentSong) {
-                            setContentType('recommended');
-                            setAlbumSongs([]);
-                            setRecommendedSongs([currentSong]);
-                        }
+                    } else if (intent === "recommended" && currentSong) {
+                        setContentType("recommended");
+                        setAlbumSongs([]);
+                        setRecommendedSongs([currentSong]);
                     }
                     setLoading(true);
                     if (isForeground) setContextId(null);
                 };
 
-                if (intent === 'album') {
-                    if (lastFetched.current.album === albumUrl) {
+                if (intent === "album") {
+                    if (lastFetched.current.album === albumUrl && state.albumSongs.length > 0) {
                         if (!isStale()) {
-                            setContentType('album');
+                            setContentType("album");
                             setLoading(false);
                         }
                         return;
                     }
 
                     prepareFetch();
-                    lastFetched.current.album = albumUrl;
+                    lastFetched.current = { album: albumUrl, recs: "", artist: "" };
 
                     const res = await fetch(`${env.ALBUM_BY_LINK_API}${encodeURIComponent(albumUrl)}`, {
-                        signal: controller.signal
+                        signal: controller.signal,
                     });
                     if (isStale()) return;
                     const data = await res.json();
@@ -210,20 +216,20 @@ export const useRelatedSongs = (
                     return;
                 }
 
-                if (intent === 'recommended') {
-                    if (lastFetched.current.recs === currentSong!.id) {
+                if (intent === "recommended") {
+                    if (lastFetched.current.recs === currentSong!.id && state.recommendedSongs.length > 0) {
                         if (!isStale()) {
-                            setContentType('recommended');
+                            setContentType("recommended");
                             setLoading(false);
                         }
                         return;
                     }
 
                     prepareFetch();
-                    lastFetched.current.recs = currentSong!.id;
+                    lastFetched.current = { album: "", recs: currentSong!.id, artist: "" };
 
                     const res = await fetch(`${env.SONG_BY_ID_API}${currentSong?.id}`, {
-                        signal: controller.signal
+                        signal: controller.signal,
                     });
                     if (isStale()) return;
                     const data = await res.json();
@@ -259,12 +265,12 @@ export const useRelatedSongs = (
                             setRecommendedSongs([currentSong, ...newBatch]);
 
                             usePlayerStore.setState((state) => ({
-                                activeSource: 'recommended',
+                                activeSource: "recommended",
                                 indices: { ...state.indices, recommended: 0 },
-                                shuffleDeck: newDeck
+                                shuffleDeck: newDeck,
                             }));
                         } else {
-                            setContentType('recommended');
+                            setContentType("recommended");
                             setRecommendedSongs(recommended);
                             setAlbumSongs([]);
                         }
@@ -273,18 +279,18 @@ export const useRelatedSongs = (
                     return;
                 }
 
-                if (intent === 'artist') {
+                if (intent === "artist") {
                     const artistStr = artistName!.trim();
-                    if (lastFetched.current.artist === artistStr) {
+                    if (lastFetched.current.artist === artistStr && state.recommendedSongs.length > 0) {
                         if (!isStale()) {
-                            setContentType('artist');
+                            setContentType("artist");
                             setLoading(false);
                         }
                         return;
                     }
 
                     prepareFetch();
-                    lastFetched.current.artist = artistStr;
+                    lastFetched.current = { album: "", recs: "", artist: artistStr };
 
                     const artists = artistStr.split(",").map(a => a.trim());
                     const TARGET = 15;
@@ -292,7 +298,7 @@ export const useRelatedSongs = (
 
                     const fetchPage = async (artist: string, page: number) => {
                         let res = await fetch(`${env.SONG_SEARCH_PRIMARY_API}${encodeURIComponent(artist)}&limit=50&page=${page}`, {
-                            signal: controller.signal
+                            signal: controller.signal,
                         });
                         if (isStale()) return null;
                         let data = await res.json();
@@ -300,7 +306,7 @@ export const useRelatedSongs = (
 
                         if (!res.ok || !data.success || !Array.isArray(data.data?.results)) {
                             res = await fetch(`${env.SONG_SEARCH_FALLBACK_API}${encodeURIComponent(artist)}&limit=50&page=${page}`, {
-                                signal: controller.signal
+                                signal: controller.signal,
                             });
                             if (isStale()) return null;
                             data = await res.json();
@@ -367,7 +373,7 @@ export const useRelatedSongs = (
         setLoading,
         setAlbumSongs,
         setRecommendedSongs,
-        setContextId
+        setContextId,
     ]);
 
     return { reset };
